@@ -19,7 +19,7 @@ The PPT contains seven image-only slides, without text objects or speaker notes.
 | Command-center image | Five-item sidebar, pipeline, five signal charts, central regional visualization, incident summary, timeline, impact table, recovery panel. |
 | Cloud-intelligence image | Navy/blue visual identity and signal-to-customer relationships; not an application background or fake interactive dashboard. |
 
-**User-approved changes:** GPT 6 Astra supersedes the original Qwen-only requirement. The application must display the actual selected engine, never label GPT output as Qwen. Keep a provider abstraction for future Qwen integration. Email/password signup and login are selected, with an isolated demo workspace per account.
+**User-confirmed model roles:** GPT 6 Astra is only the application-building model for coding, architecture, debugging, and general builder tasks. Qwen 3.8 Max Preview is the actual runtime investigation engine, preserving the PPT's Qwen requirement. It powers the DETECT/CORRELATE → INVESTIGATE reasoning step and generates structured investigation output; deterministic signal processing and correlation remain system logic. The UI must explicitly identify “Qwen AI Reasoning” and “Qwen 3.8 Max Preview.” GPT 6 Astra must not be used as a runtime fallback or presented as Qwen output. Preserve a provider abstraction so a future explicitly authorized provider change does not require rewriting the application. Email/password signup and login are selected, with an isolated demo workspace per account.
 
 Enter Cloud and AI capability are enabled. Read-only database inspection returned no public tables; preserve any existing objects discovered during implementation. Installed `pg_cron` and `pg_net` support a genuine server-side monitoring design; scheduling permissions and execution still require verification.
 
@@ -60,7 +60,7 @@ Correlation requires time overlap plus region/service/dependency/customer relati
 The incident knowledge graph is a relational graph. The UI traverses Incident → Region/Service → Signals/Errors → Applications/Customers → Impact → Recovery, with source drill-down. Do not claim a graph database.
 
 ### 4. Evidence-grounded AI investigation
-Use GPT 6 Astra through the enabled AI gateway, only from a backend function. **Before implementation, confirm its authoritative protocol/endpoint mapping and load the matching integration reference:** the available model listing did not expose a Protocol column. Do not guess or silently substitute a model.
+Use Qwen 3.8 Max Preview through the enabled AI gateway, only from a backend function. **Before implementation, confirm its authoritative protocol/endpoint mapping and load the matching integration reference:** the available model listing did not expose a Protocol column. Do not guess or silently substitute a model.
 
 Create an immutable investigation evidence snapshot containing linked signals, timeline, regions/services, reports, relevant customer context, dependencies, and runbooks. Redact unnecessary personal data and treat report/runbook text as untrusted input, not model instructions.
 
@@ -117,7 +117,7 @@ Desktop-first composition reflows to stacked cards and a mobile navigation drawe
 - Update `index.html` metadata/favicon and `vite.config.ts` production manifest configuration while preserving platform plugins. Preserve existing analytics bootstrap and i18n infrastructure; do not add tracking or languages.
 
 ## Implementation checklist
-- [ ] Confirm GPT 6 Astra protocol and supported invocation; use the actual selected model in server requests and UI labels.
+- [ ] Confirm Qwen 3.8 Max Preview protocol and supported invocation; use the actual selected model in server requests and UI labels.
 - [ ] Implement email/password signup, login, session restore, sign out, and protected routes.
 - [ ] Create account-isolated `iq_` schema with foreign keys, RLS, restrictive write permissions, and ownership-checked RPCs.
 - [ ] Persist demo input configuration, context, dependencies, runbooks, rule versions, and idempotent normal initialization.
@@ -139,7 +139,7 @@ Desktop-first composition reflows to stacked cards and a mobile navigation drawe
 - [ ] New account opens normal monitoring; normal charts come from persisted signals and no incident is pre-created.
 - [ ] SIMULATE INCIDENT produces raw events, normalized signals, multi-signal warning, correlated incident, and timeline in that order.
 - [ ] Monitoring continues server-side with the browser closed during its active lease; reopening shows persisted progress.
-- [ ] Live GPT 6 Astra investigation returns ranked hypotheses, linked supporting evidence, contrary/missing evidence, and unknowns.
+- [ ] Live Qwen 3.8 Max Preview investigation returns ranked hypotheses, linked supporting evidence, contrary/missing evidence, and unknowns.
 - [ ] Changing stored application criticality/failover/context changes derived impact or guidance as applicable; UI has no customer-name outcome branches.
 - [ ] Generate a customer response, prepare engineering escalation, verify recommendations, approve/reject, and inspect actor-attributed audit entries.
 - [ ] Refresh and direct links preserve session, selected incident/customer, persisted results, and active demo state.
@@ -173,7 +173,7 @@ Desktop-first composition reflows to stacked cards and a mobile navigation drawe
 - [ ] Verify contrast, keyboard navigation, focus, chart/evidence labels, responsive overflow, console errors, and actual network behavior.
 - [ ] Run the frontend performance skill's app-profile production audit when its audit reference/script is accessible; current `audit.md` lookup was unavailable. Record unavailable performance/browser/deployment checks as unverified, never as passed.
 - [ ] Search the source/bundle for credentials, fake statistics, fixed business outcomes, placeholders, forbidden claims, and misleading Qwen/external-delivery labels.
-- [ ] Reconcile the final product against all seven slides and supplied reference images, documenting GPT 6 Astra as the explicit user-requested exception.
+- [ ] Reconcile the final product against all seven slides and supplied reference images, preserving Qwen AI Reasoning terminology and verifying runtime requests and stored provenance identify Qwen 3.8 Max Preview; GPT 6 Astra remains builder-only.
 - [ ] Complete the entire judge flow on a clean demo account twice, including reset between runs, before declaring functional completion.
 
 ## Delivery constraints
