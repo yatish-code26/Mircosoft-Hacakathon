@@ -120,7 +120,7 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // Investigation state
   const [investigation, setInvestigation] = useState<Investigation>({
     incidentId: '',
-    state: 'READY',
+    state: qwenProvider.isConfigured() ? 'READY' : 'UNAVAILABLE',
     modelName: 'Qwen 3.8 Max Preview',
     hypotheses: [],
     supportingEvidenceSummary: [],
@@ -240,7 +240,7 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setWorkflowStep('DETECT');
     setInvestigation({
       incidentId: '',
-      state: 'READY',
+      state: qwenProvider.isConfigured() ? 'READY' : 'UNAVAILABLE',
       modelName: 'Qwen 3.8 Max Preview',
       hypotheses: [],
       supportingEvidenceSummary: [],
