@@ -65,6 +65,8 @@ export interface CustomerImpact {
   draftResponsePrepared: boolean;
   responseApproved: boolean;
   customerDraftResponse?: string;
+  applicationName?: string;
+  scoreBreakdown?: CustomerScoreBreakdown;
 }
 
 export type QwenReasoningState = 'READY' | 'RUNNING' | 'COMPLETED' | 'UNAVAILABLE' | 'FAILED';
@@ -98,6 +100,66 @@ export interface Investigation {
   rawErrorMessage?: string;
 }
 
+export interface CustomerScoreBreakdown {
+  slaTier: CustomerSLATier;
+  slaWeight: number;
+  slaReason: string;
+  financialRiskWeight: number;
+  financialRiskReason: string;
+  failoverPenalty: number;
+  failoverReason: string;
+  activeDegradationWeight: number;
+  activeDegradationReason: string;
+  totalCalculatedScore: number;
+  formulaString: string;
+}
+
+export interface CorrelationFactor {
+  id: string;
+  factor: 'Temporal Alignment' | 'Regional Alignment' | 'Service Dependency' | 'Customer Symptom Alignment';
+  verified: boolean;
+  summary: string;
+  detail: string;
+  evidenceReference: string;
+}
+
+export interface CorrelationChainStep {
+  id: string;
+  stepNumber: number;
+  title: string;
+  subtitle: string;
+  signalName: string;
+  service: string;
+  region: string;
+  observedValue: string;
+  baseline: string;
+  deviation: string;
+  evidenceSource: string;
+  timestamp: string;
+}
+
+export interface BlastRadiusNode {
+  id: string;
+  type: 'INCIDENT' | 'REGION' | 'SERVICE' | 'DEPENDENCY' | 'CUSTOMER';
+  name: string;
+  status: 'CRITICAL' | 'DEGRADED' | 'HEALTHY' | 'ISOLATED';
+  metric?: string;
+  details: string;
+  sla?: string;
+  risk?: string;
+  parentId?: string;
+  children?: string[];
+}
+
+export interface UnknownFact {
+  id: string;
+  category: string;
+  title: string;
+  detail: string;
+  riskLevel: 'HIGH' | 'MEDIUM' | 'LOW';
+  verificationAction: string;
+}
+
 export type RecoveryActionCategory = 'VERIFY' | 'WORKAROUND' | 'NOTIFY' | 'ESCALATE' | 'MONITOR';
 export type RecoveryActionStatus = 'RECOMMENDATION' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 
@@ -111,6 +173,9 @@ export interface RecoveryRecommendation {
   status: RecoveryActionStatus;
   requiresApproval: boolean;
   actionLabel: string;
+  expectedEffect?: string;
+  riskLevel?: 'LOW' | 'MEDIUM' | 'HIGH';
+  evidenceCitations?: string[];
   approvedBy?: string;
   approvedAt?: string;
 }
@@ -150,3 +215,6 @@ export interface AuditEvent {
 }
 
 export type SimulationStatus = 'IDLE' | 'RUNNING' | 'PAUSED' | 'COMPLETED';
+export type SimulationPhase = 0 | 1 | 2 | 3 | 4 | 5;
+export type WorkflowStep = 'DETECT' | 'CORRELATE' | 'INVESTIGATE' | 'ASSESS' | 'RECOVER' | 'ESCALATE' | 'APPROVAL';
+

@@ -120,7 +120,7 @@ export const IncidentStatusBanner: React.FC = () => {
 
           <Button
             size="sm"
-            onClick={() => navigate('/investigations')}
+            onClick={() => navigate(`/investigations/${activeIncident.id}`)}
             className="col-span-2 sm:col-span-3 lg:col-span-1 bg-indigo-600 hover:bg-indigo-500 text-white text-xs gap-1 font-medium shadow-sm h-full py-2.5"
           >
             Investigation

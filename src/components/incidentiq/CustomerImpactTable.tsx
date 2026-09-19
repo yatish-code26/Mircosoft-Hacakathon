@@ -24,11 +24,13 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Link } from 'react-router-dom';
+import { CustomerWhyModal } from './CustomerWhyModal';
 
 export const CustomerImpactTable: React.FC = () => {
   const { customerImpacts, activeIncident, approveCustomerDraft } = useIncidentIQ();
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerImpact | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [whyModalCust, setWhyModalCust] = useState<CustomerImpact | null>(null);
 
   const getImpactBadge = (level: CustomerImpact['impactLevel']) => {
     switch (level) {
@@ -170,30 +172,50 @@ export const CustomerImpactTable: React.FC = () => {
                   </div>
                 </td>
 
-                {/* Why Prioritized explanation */}
-                <td className="py-3 px-3 text-slate-400 text-[11px] max-w-xs">
-                  {customer.prioritizationReason}
+                {/* Why Prioritized explanation (Clickable Formula Audit) */}
+                <td className="py-3 px-3 text-[11px] max-w-xs">
+                  <button
+                    type="button"
+                    onClick={() => setWhyModalCust(customer)}
+                    className="text-left text-slate-300 hover:text-cyan-300 transition-colors flex items-start gap-1 group/why cursor-pointer"
+                    title="Inspect deterministic calculation breakdown"
+                  >
+                    <span className="line-clamp-2">{customer.prioritizationReason}</span>
+                    <Info className="w-3 h-3 text-cyan-400 shrink-0 mt-0.5 opacity-60 group-hover/why:opacity-100" />
+                  </button>
                 </td>
 
-                {/* Action: Response Draft */}
+                {/* Actions */}
                 <td className="py-3 px-3 text-right whitespace-nowrap">
-                  {customer.draftResponsePrepared ? (
+                  <div className="flex items-center justify-end gap-1.5">
                     <Button
                       size="sm"
-                      variant={customer.responseApproved ? 'outline' : 'default'}
-                      onClick={() => handleOpenDraft(customer)}
-                      className={`h-7 text-xs font-medium gap-1.5 ${
-                        customer.responseApproved
-                          ? 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'
-                          : 'bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm'
-                      }`}
+                      variant="ghost"
+                      onClick={() => setWhyModalCust(customer)}
+                      className="h-7 text-[11px] text-cyan-300 hover:bg-cyan-950/40 hover:text-cyan-200 px-2"
+                      title="Inspect formula breakdown"
                     >
-                      <Mail className="w-3 h-3" />
-                      {customer.responseApproved ? 'Approved Advisory' : 'Review Draft'}
+                      Why?
                     </Button>
-                  ) : (
-                    <span className="text-[10px] text-slate-400 font-mono">No Action Required</span>
-                  )}
+
+                    {customer.draftResponsePrepared ? (
+                      <Button
+                        size="sm"
+                        variant={customer.responseApproved ? 'outline' : 'default'}
+                        onClick={() => handleOpenDraft(customer)}
+                        className={`h-7 text-xs font-medium gap-1.5 ${
+                          customer.responseApproved
+                            ? 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'
+                            : 'bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm'
+                        }`}
+                      >
+                        <Mail className="w-3 h-3" />
+                        {customer.responseApproved ? 'Approved' : 'Review Draft'}
+                      </Button>
+                    ) : (
+                      <span className="text-[10px] text-slate-400 font-mono">Nominal</span>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -274,6 +296,13 @@ export const CustomerImpactTable: React.FC = () => {
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Why This Customer Formula Audit Modal */}
+      <CustomerWhyModal
+        customer={whyModalCust}
+        open={Boolean(whyModalCust)}
+        onOpenChange={(open) => !open && setWhyModalCust(null)}
+      />
     </div>
   );
 };

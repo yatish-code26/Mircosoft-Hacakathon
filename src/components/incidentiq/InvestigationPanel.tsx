@@ -86,7 +86,7 @@ export const InvestigationPanel: React.FC = () => {
           )}
 
           <Button asChild size="sm" variant="ghost" className="h-8 text-xs text-slate-400 hover:text-slate-100">
-            <Link to="/investigations">
+            <Link to={activeIncident ? `/investigations/${activeIncident.id}` : '/investigations'}>
               Full Workspace
               <ExternalLink className="w-3 h-3 ml-1" />
             </Link>

@@ -6,7 +6,95 @@ import {
   EngineeringEscalationPackage,
   TimelineEvent,
   AuditEvent,
+  CorrelationFactor,
+  CorrelationChainStep,
+  BlastRadiusNode,
+  UnknownFact,
+  CustomerScoreBreakdown,
+  CustomerSLATier,
+  CustomerImpactLevel,
 } from './types';
+
+export function calculateCustomerPriorityScore(params: {
+  slaTier: CustomerSLATier;
+  directLossRisk: string;
+  failoverAvailable: boolean;
+  impactLevel: CustomerImpactLevel;
+  supportTicketCount: number;
+}): CustomerScoreBreakdown {
+  // 1. SLA Tier Weight
+  let slaWeight = 15;
+  let slaReason = '99.9% Standard SLA: 4-hour MTTR tolerance';
+  if (params.slaTier === '99.99% Tier-1') {
+    slaWeight = 40;
+    slaReason = 'Tier-1 High-Availability SLA: Contractual 99.99% uptime with 15-min notification window';
+  } else if (params.slaTier === '99.95% Tier-2') {
+    slaWeight = 25;
+    slaReason = 'Tier-2 Growth SLA: 99.95% availability with 1-hour breach threshold';
+  }
+
+  // 2. Financial / Penalty Risk Weight
+  let financialRiskWeight = 5;
+  let financialRiskReason = 'Minimal direct financial liability (<$1k/hr)';
+  if (params.directLossRisk.includes('12,500') || params.directLossRisk.includes('250,000') || params.directLossRisk.includes('140,000')) {
+    financialRiskWeight = 25;
+    financialRiskReason = 'High financial exposure: Direct transaction volume impacted with contractual penalty liability';
+  } else if (params.directLossRisk.includes('8,200') || params.directLossRisk.includes('credit')) {
+    financialRiskWeight = 18;
+    financialRiskReason = 'Moderate-high financial exposure: Service credit penalties accrue at $8,200/hr';
+  } else if (params.directLossRisk.includes('2,400') || params.directLossRisk.includes('abandonment')) {
+    financialRiskWeight = 12;
+    financialRiskReason = 'Revenue degradation: Estimated shopper cart abandonment at $2,400/hr';
+  }
+
+  // 3. Failover Availability Penalty
+  let failoverPenalty = 4;
+  let failoverReason = 'Automated or manual multi-region failover route available';
+  if (!params.failoverAvailable) {
+    failoverPenalty = 18;
+    failoverReason = 'No automated regional failover: Client is 100% exposed to local PoP outage';
+  }
+
+  // 4. Active Degradation Severity
+  let activeDegradationWeight = 0;
+  let activeDegradationReason = 'Telemetry indicates zero active degradation';
+  if (params.impactLevel === 'CRITICAL') {
+    activeDegradationWeight = 15;
+    activeDegradationReason = 'Critical service outage: Severe transaction failure rate and customer escalations';
+  } else if (params.impactLevel === 'HIGH') {
+    activeDegradationWeight = 11;
+    activeDegradationReason = 'Substantial latency degradation impacting end-user workflow';
+  } else if (params.impactLevel === 'MODERATE') {
+    activeDegradationWeight = 7;
+    activeDegradationReason = 'Minor client retries absorbed by asynchronous backpressure queues';
+  }
+
+  // Ticket volume penalty for critical incidents
+  if (params.supportTicketCount >= 6 && params.impactLevel === 'CRITICAL' && params.failoverAvailable) {
+    failoverPenalty += 11;
+  }
+
+  const totalCalculatedScore = Math.min(
+    100,
+    slaWeight + financialRiskWeight + failoverPenalty + activeDegradationWeight
+  );
+
+  const formulaString = `Score (${totalCalculatedScore}) = SLA (${slaWeight}) + Financial Risk (${financialRiskWeight}) + Failover Exposure (${failoverPenalty}) + Degradation (${activeDegradationWeight})`;
+
+  return {
+    slaTier: params.slaTier,
+    slaWeight,
+    slaReason,
+    financialRiskWeight,
+    financialRiskReason,
+    failoverPenalty,
+    failoverReason,
+    activeDegradationWeight,
+    activeDegradationReason,
+    totalCalculatedScore,
+    formulaString,
+  };
+}
 
 export const INITIAL_SIGNALS: OperationalSignal[] = [
   {
@@ -218,6 +306,7 @@ export const INITIAL_CUSTOMERS: CustomerImpact[] = [
   {
     customerId: 'cust-apex',
     name: 'Apex Financial Technologies',
+    applicationName: 'Real-Time Clearing & Settlement Router',
     tier: 'Enterprise',
     slaTier: '99.99% Tier-1',
     primaryService: 'payment-router',
@@ -231,10 +320,18 @@ export const INITIAL_CUSTOMERS: CustomerImpact[] = [
     supportTicketCount: 0,
     draftResponsePrepared: false,
     responseApproved: false,
+    scoreBreakdown: calculateCustomerPriorityScore({
+      slaTier: '99.99% Tier-1',
+      directLossRisk: '$0 / hr',
+      failoverAvailable: false,
+      impactLevel: 'LOW',
+      supportTicketCount: 0,
+    }),
   },
   {
     customerId: 'cust-novapay',
     name: 'NovaPay Global Banking',
+    applicationName: 'Global Ingress Merchant Gateway',
     tier: 'Enterprise',
     slaTier: '99.99% Tier-1',
     primaryService: 'api-gateway',
@@ -248,10 +345,18 @@ export const INITIAL_CUSTOMERS: CustomerImpact[] = [
     supportTicketCount: 0,
     draftResponsePrepared: false,
     responseApproved: false,
+    scoreBreakdown: calculateCustomerPriorityScore({
+      slaTier: '99.99% Tier-1',
+      directLossRisk: '$0 / hr',
+      failoverAvailable: true,
+      impactLevel: 'LOW',
+      supportTicketCount: 0,
+    }),
   },
   {
     customerId: 'cust-cloudscale',
     name: 'CloudScale Retail Commerce',
+    applicationName: 'Shopper Search & Catalog Storefront',
     tier: 'Growth',
     slaTier: '99.95% Tier-2',
     primaryService: 'inventory-db',
@@ -265,10 +370,18 @@ export const INITIAL_CUSTOMERS: CustomerImpact[] = [
     supportTicketCount: 0,
     draftResponsePrepared: false,
     responseApproved: false,
+    scoreBreakdown: calculateCustomerPriorityScore({
+      slaTier: '99.95% Tier-2',
+      directLossRisk: '$0 / hr',
+      failoverAvailable: true,
+      impactLevel: 'LOW',
+      supportTicketCount: 0,
+    }),
   },
   {
     customerId: 'cust-globallogistics',
     name: 'Global Freight Logistics',
+    applicationName: 'Fleet Telemetry Sync & Tracking',
     tier: 'Standard',
     slaTier: '99.9% Standard',
     primaryService: 'api-gateway',
@@ -282,10 +395,18 @@ export const INITIAL_CUSTOMERS: CustomerImpact[] = [
     supportTicketCount: 0,
     draftResponsePrepared: false,
     responseApproved: false,
+    scoreBreakdown: calculateCustomerPriorityScore({
+      slaTier: '99.9% Standard',
+      directLossRisk: '$0 / hr',
+      failoverAvailable: false,
+      impactLevel: 'LOW',
+      supportTicketCount: 0,
+    }),
   },
   {
     customerId: 'cust-healthpulse',
     name: 'HealthPulse Medical Systems',
+    applicationName: 'Clinical Device IoT Auth Stream',
     tier: 'Growth',
     slaTier: '99.95% Tier-2',
     primaryService: 'auth-service',
@@ -299,6 +420,13 @@ export const INITIAL_CUSTOMERS: CustomerImpact[] = [
     supportTicketCount: 0,
     draftResponsePrepared: false,
     responseApproved: false,
+    scoreBreakdown: calculateCustomerPriorityScore({
+      slaTier: '99.95% Tier-2',
+      directLossRisk: '$0 / hr',
+      failoverAvailable: true,
+      impactLevel: 'LOW',
+      supportTicketCount: 0,
+    }),
   },
 ];
 
@@ -306,6 +434,7 @@ export const DEGRADED_CUSTOMERS: CustomerImpact[] = [
   {
     customerId: 'cust-apex',
     name: 'Apex Financial Technologies',
+    applicationName: 'Real-Time Clearing & Settlement Router',
     tier: 'Enterprise',
     slaTier: '99.99% Tier-1',
     primaryService: 'payment-router',
@@ -320,10 +449,18 @@ export const DEGRADED_CUSTOMERS: CustomerImpact[] = [
     draftResponsePrepared: true,
     responseApproved: false,
     customerDraftResponse: 'Subject: [CRITICAL INCIDENT UPDATE] Real-time Investigation of Regional API Latency in Southeast Asia\n\nDear Apex Financial Operations Team,\n\nOur automated monitoring detected an elevation in P99 latency and 504 timeouts impacting our ap-southeast-1 edge ingress beginning at 14:28 UTC. We have confirmed this affects your payment routing endpoints.\n\nOur incident command center has engaged our Tier-3 Platform NetOps engineering team. An edge routing workaround has been formulated and is pending immediate deployment. We will provide verified updates every 15 minutes.\n\nStatus: INVESTIGATING\nNext Update: 14:45 UTC\nIncident Ref: IQ-2026-0919-SEA',
+    scoreBreakdown: calculateCustomerPriorityScore({
+      slaTier: '99.99% Tier-1',
+      directLossRisk: '$12,500 / hr contractual penalty',
+      failoverAvailable: false,
+      impactLevel: 'CRITICAL',
+      supportTicketCount: 8,
+    }),
   },
   {
     customerId: 'cust-novapay',
     name: 'NovaPay Global Banking',
+    applicationName: 'Global Ingress Merchant Gateway',
     tier: 'Enterprise',
     slaTier: '99.99% Tier-1',
     primaryService: 'api-gateway',
@@ -338,10 +475,18 @@ export const DEGRADED_CUSTOMERS: CustomerImpact[] = [
     draftResponsePrepared: true,
     responseApproved: false,
     customerDraftResponse: 'Subject: [INCIDENT NOTIFICATION] Investigating Latency Anomalies in Southeast Asia\n\nDear NovaPay Technical Team,\n\nIncidentIQ has identified a regional network transit degradation impacting ap-southeast-1 ingress. We recommend holding non-critical batch settlement synchronizations. An engineering workaround to reroute traffic to secondary edge nodes is currently in review.\n\nIncident Ref: IQ-2026-0919-SEA',
+    scoreBreakdown: calculateCustomerPriorityScore({
+      slaTier: '99.99% Tier-1',
+      directLossRisk: '$8,200 / hr SLA credit liability',
+      failoverAvailable: true,
+      impactLevel: 'CRITICAL',
+      supportTicketCount: 6,
+    }),
   },
   {
     customerId: 'cust-cloudscale',
     name: 'CloudScale Retail Commerce',
+    applicationName: 'Shopper Search & Catalog Storefront',
     tier: 'Growth',
     slaTier: '99.95% Tier-2',
     primaryService: 'inventory-db',
@@ -356,10 +501,18 @@ export const DEGRADED_CUSTOMERS: CustomerImpact[] = [
     draftResponsePrepared: true,
     responseApproved: false,
     customerDraftResponse: 'Subject: Incident Notice: API Response Time Degradation (Southeast Asia)\n\nWe are actively mitigating elevated response times affecting ap-southeast-1 API routes. Your product catalog and inventory data remain fully synchronized.',
+    scoreBreakdown: calculateCustomerPriorityScore({
+      slaTier: '99.95% Tier-2',
+      directLossRisk: '$2,400 / hr estimated cart abandonment',
+      failoverAvailable: true,
+      impactLevel: 'HIGH',
+      supportTicketCount: 3,
+    }),
   },
   {
     customerId: 'cust-globallogistics',
     name: 'Global Freight Logistics',
+    applicationName: 'Fleet Telemetry Sync & Tracking',
     tier: 'Standard',
     slaTier: '99.9% Standard',
     primaryService: 'api-gateway',
@@ -373,10 +526,18 @@ export const DEGRADED_CUSTOMERS: CustomerImpact[] = [
     supportTicketCount: 2,
     draftResponsePrepared: false,
     responseApproved: false,
+    scoreBreakdown: calculateCustomerPriorityScore({
+      slaTier: '99.9% Standard',
+      directLossRisk: 'Under SLA threshold ($0 financial penalty)',
+      failoverAvailable: false,
+      impactLevel: 'MODERATE',
+      supportTicketCount: 2,
+    }),
   },
   {
     customerId: 'cust-healthpulse',
     name: 'HealthPulse Medical Systems',
+    applicationName: 'Clinical Device IoT Auth Stream',
     tier: 'Growth',
     slaTier: '99.95% Tier-2',
     primaryService: 'auth-service',
@@ -390,6 +551,13 @@ export const DEGRADED_CUSTOMERS: CustomerImpact[] = [
     supportTicketCount: 0,
     draftResponsePrepared: false,
     responseApproved: false,
+    scoreBreakdown: calculateCustomerPriorityScore({
+      slaTier: '99.95% Tier-2',
+      directLossRisk: '$0',
+      failoverAvailable: true,
+      impactLevel: 'LOW',
+      supportTicketCount: 0,
+    }),
   },
 ];
 
@@ -498,6 +666,9 @@ export const INITIAL_RECOVERY_RECOMMENDATIONS: RecoveryRecommendation[] = [
     title: 'Verify Regional Service Health & Edge Routing',
     description: 'Inspect upstream BGP transit route health and provider peering latency at Singapore Equinix IX.',
     reasoning: 'Confirms whether degradation originates inside edge proxy instances or upstream ISP fiber transit.',
+    expectedEffect: 'Distinguishes between internal container degradation vs external transit network carrier failure.',
+    riskLevel: 'LOW',
+    evidenceCitations: ['P99 Edge Latency (385ms)', 'Regional Concentration (100% in ap-southeast-1)'],
     runbookRef: 'RB-NET-04 (Regional Transit Verification)',
     status: 'RECOMMENDATION',
     requiresApproval: false,
@@ -509,6 +680,9 @@ export const INITIAL_RECOVERY_RECOMMENDATIONS: RecoveryRecommendation[] = [
     title: 'Notify Affected Critical Customers (Apex Financial & NovaPay)',
     description: 'Transmit tailored incident advisory and draft workaround guidance to Tier-1 SLA financial partners.',
     reasoning: 'Maintains contractual SLA communication window (requires 15-min notification for P1 events).',
+    expectedEffect: 'Prevents customer trust erosion and mitigates contractual SLA penalty claims.',
+    riskLevel: 'LOW',
+    evidenceCitations: ['Apex Financial Priority (98/100)', 'NovaPay Priority (92/100)'],
     runbookRef: 'RB-COMMS-02 (Enterprise Partner Notification)',
     status: 'PENDING_APPROVAL',
     requiresApproval: true,
@@ -520,6 +694,9 @@ export const INITIAL_RECOVERY_RECOMMENDATIONS: RecoveryRecommendation[] = [
     title: 'Apply Edge Workaround: Divert Non-Payment Traffic to Secondary Node',
     description: 'Adjust Cloudflare/Envoy regional weights to shift 60% of non-critical static traffic to Hong Kong edge point of presence.',
     reasoning: 'Relieves CPU and connection pool saturation on Singapore gateway instances without disrupting transaction state.',
+    expectedEffect: 'Reduces Singapore ingress load by ~55%, restoring latency to nominal <50ms for payment transactions.',
+    riskLevel: 'MEDIUM',
+    evidenceCitations: ['HTTP 504 Error Rate (8.42%)', 'Token Validation Failures (184/min)'],
     runbookRef: 'RB-EDGE-11 (Dynamic Ingress Traffic Shedding)',
     status: 'PENDING_APPROVAL',
     requiresApproval: true,
@@ -531,6 +708,9 @@ export const INITIAL_RECOVERY_RECOMMENDATIONS: RecoveryRecommendation[] = [
     title: 'Prepare & Transmit Engineering Escalation Package to NetOps',
     description: 'Package observed telemetry snapshots, tcpdump packet loss logs, and customer impact matrix for on-call Platform NetOps.',
     reasoning: 'Ensures on-call infrastructure engineers have immediate forensic evidence without manual triage lag.',
+    expectedEffect: 'Reduces MTTR by ~14 minutes by eliminating duplicate manual discovery phases.',
+    riskLevel: 'LOW',
+    evidenceCitations: ['All 5 Converged Signals', '19 Enterprise Tenant Escalations'],
     runbookRef: 'RB-ESC-01 (Tier-3 Infrastructure Escalation)',
     status: 'PENDING_APPROVAL',
     requiresApproval: true,
@@ -542,12 +722,257 @@ export const INITIAL_RECOVERY_RECOMMENDATIONS: RecoveryRecommendation[] = [
     title: 'Increase Telemetry Sampling Rate to 15s Cadence',
     description: 'Lower Prometheus scraping and OpenTelemetry exporter interval from 60s to 15s on affected ingress pods.',
     reasoning: 'Provides high-frequency resolution to detect recovery or further signal drift.',
+    expectedEffect: 'Provides near real-time sub-minute visibility into route recovery and error subsidence.',
+    riskLevel: 'LOW',
+    evidenceCitations: ['Ingress Cluster Availability (91.58%)'],
     runbookRef: 'RB-OBS-03 (High-Frequency Diagnostic Sampling)',
     status: 'APPROVED',
     requiresApproval: false,
     actionLabel: 'Active (Sampling at 15s)',
     approvedBy: 'System Auto-Rule',
     approvedAt: '14:33:10 UTC',
+  },
+];
+
+export const CORRELATION_FACTORS: CorrelationFactor[] = [
+  {
+    id: 'factor-temporal',
+    factor: 'Temporal Alignment',
+    verified: true,
+    summary: '4 independent signal families surged within a tight 5-minute window',
+    detail: 'Between 14:28 UTC and 14:33 UTC, P99 edge latency, 504 timeouts, auth token failures, and customer support tickets experienced synchronous elevation with correlation coefficient r = 0.94.',
+    evidenceReference: 'Signals sig-latency, sig-errors, sig-auth, sig-reports (14:28 - 14:33 UTC)',
+  },
+  {
+    id: 'factor-regional',
+    factor: 'Regional Alignment',
+    verified: true,
+    summary: '100% of telemetry anomalies localized to ap-southeast-1 (Singapore)',
+    detail: 'Zero threshold breaches recorded in US-East (us-east-1) or Europe (eu-central-1). All 5xx spikes and socket timeouts isolate strictly to Singapore edge ingress points of presence.',
+    evidenceReference: 'Region filter: ap-southeast-1 (Singapore) vs global nominal baselines',
+  },
+  {
+    id: 'factor-service',
+    factor: 'Service Dependency',
+    verified: true,
+    summary: 'Architectural dependency: API Gateway routes authenticate through Auth Service',
+    detail: 'Edge ingress Envoy proxies require inline JWT validation from auth-service. When edge latency spiked, upstream connection pool timeouts directly triggered token verification exhaustion.',
+    evidenceReference: 'Service dependency graph: api-gateway -> auth-service -> payment-router',
+  },
+  {
+    id: 'factor-symptom',
+    factor: 'Customer Symptom Alignment',
+    verified: true,
+    summary: 'Customer tickets directly match observed telemetry failure modes',
+    detail: '19 customer incident reports specifically cite payment authorization timeouts and 504 Gateway errors on checkout, directly corresponding with the measured 8.42% 504 error rate on /v1/payments.',
+    evidenceReference: 'Customer support queue: 19 tickets citing payment-router / checkout timeout',
+  },
+];
+
+export const CORRELATION_CHAIN_STEPS: CorrelationChainStep[] = [
+  {
+    id: 'chain-1',
+    stepNumber: 1,
+    title: 'Latency Anomaly Emerges',
+    subtitle: 'Edge ingress transit degradation',
+    signalName: 'P99 Edge Latency',
+    service: 'api-gateway',
+    region: 'ap-southeast-1 (Singapore)',
+    observedValue: '385 ms',
+    baseline: '40 ms',
+    deviation: '+862% spike',
+    evidenceSource: 'Prometheus ingress exporter',
+    timestamp: '14:28:12 UTC',
+  },
+  {
+    id: 'chain-2',
+    stepNumber: 2,
+    title: 'API Gateway Ingress Degradation',
+    subtitle: '504 Gateway Timeout cascade',
+    signalName: 'HTTP 5xx Error Rate',
+    service: 'api-gateway',
+    region: 'ap-southeast-1 (Singapore)',
+    observedValue: '8.42 %',
+    baseline: '0.01 %',
+    deviation: '842x above threshold',
+    evidenceSource: 'Envoy access log stream',
+    timestamp: '14:30:25 UTC',
+  },
+  {
+    id: 'chain-3',
+    stepNumber: 3,
+    title: 'Authentication Validation Failures',
+    subtitle: 'Upstream socket timeouts during verification',
+    signalName: 'Token Validation Failures',
+    service: 'auth-service',
+    region: 'ap-southeast-1 (Singapore)',
+    observedValue: '184 /min',
+    baseline: '2 /min',
+    deviation: '92x baseline surge',
+    evidenceSource: 'OAuth2 verification metrics',
+    timestamp: '14:31:48 UTC',
+  },
+  {
+    id: 'chain-4',
+    stepNumber: 4,
+    title: 'Customer Escalation Reports',
+    subtitle: 'Real-world customer symptom confirmation',
+    signalName: 'Incoming Customer Tickets',
+    service: 'customer-support',
+    region: 'ap-southeast-1 (Singapore)',
+    observedValue: '19 tickets / 15m',
+    baseline: '0 tickets',
+    deviation: 'Urgent P1 tenant escalations',
+    evidenceSource: 'Zendesk / Jira Service Management',
+    timestamp: '14:32:30 UTC',
+  },
+  {
+    id: 'chain-5',
+    stepNumber: 5,
+    title: 'Regional Incident Auto-Correlation',
+    subtitle: 'Unified incident declaration',
+    signalName: 'IncidentIQ Correlation Engine',
+    service: 'multi-service',
+    region: 'ap-southeast-1 (Singapore)',
+    observedValue: 'INC-SEA-8841',
+    baseline: 'Nominal',
+    deviation: 'P1 - Critical Declared',
+    evidenceSource: 'IncidentIQ Correlation Engine',
+    timestamp: '14:33:04 UTC',
+  },
+];
+
+export const BLAST_RADIUS_NODES: BlastRadiusNode[] = [
+  {
+    id: 'node-incident',
+    type: 'INCIDENT',
+    name: 'INC-SEA-8841',
+    status: 'CRITICAL',
+    metric: 'P1 - Critical',
+    details: 'Regional Edge Ingress Degradation in Southeast Asia',
+    children: ['node-region-sea'],
+  },
+  {
+    id: 'node-region-sea',
+    type: 'REGION',
+    name: 'ap-southeast-1',
+    status: 'DEGRADED',
+    metric: '91.58% Availability',
+    details: 'Singapore Point of Presence & Primary Availability Zone',
+    parentId: 'node-incident',
+    children: ['node-svc-gateway'],
+  },
+  {
+    id: 'node-svc-gateway',
+    type: 'SERVICE',
+    name: 'API Gateway (Envoy)',
+    status: 'CRITICAL',
+    metric: '385ms P99 / 8.42% 504s',
+    details: 'Primary edge ingress proxy handling routing and rate-limiting',
+    parentId: 'node-region-sea',
+    children: ['node-svc-auth', 'node-svc-payment'],
+  },
+  {
+    id: 'node-svc-auth',
+    type: 'SERVICE',
+    name: 'Auth Service',
+    status: 'DEGRADED',
+    metric: '184 timeouts/min',
+    details: 'OAuth2 and JWT token verification cluster',
+    parentId: 'node-svc-gateway',
+    children: ['node-cust-novapay'],
+  },
+  {
+    id: 'node-svc-payment',
+    type: 'SERVICE',
+    name: 'Payment Router',
+    status: 'CRITICAL',
+    metric: '$140k/hr impacted',
+    details: 'Core transaction settlement router (/v1/payments)',
+    parentId: 'node-svc-gateway',
+    children: ['node-cust-apex', 'node-cust-cloudscale'],
+  },
+  {
+    id: 'node-cust-apex',
+    type: 'CUSTOMER',
+    name: 'Apex Financial',
+    status: 'CRITICAL',
+    metric: 'Priority 98/100',
+    sla: '99.99% Tier-1',
+    risk: '$12.5k/hr penalty',
+    details: 'Zero failover route. Clearing volume directly impacted.',
+    parentId: 'node-svc-payment',
+  },
+  {
+    id: 'node-cust-novapay',
+    type: 'CUSTOMER',
+    name: 'NovaPay Banking',
+    status: 'CRITICAL',
+    metric: 'Priority 92/100',
+    sla: '99.99% Tier-1',
+    risk: '$8.2k/hr credit liability',
+    details: 'Manual secondary DNS failover route available upon authorization.',
+    parentId: 'node-svc-auth',
+  },
+  {
+    id: 'node-cust-cloudscale',
+    type: 'CUSTOMER',
+    name: 'CloudScale Retail',
+    status: 'DEGRADED',
+    metric: 'Priority 74/100',
+    sla: '99.95% Tier-2',
+    risk: '$2.4k/hr cart abandonment',
+    details: 'Secondary catalog cache absorbing partial load.',
+    parentId: 'node-svc-payment',
+  },
+  {
+    id: 'node-cust-global',
+    type: 'CUSTOMER',
+    name: 'Global Freight Logistics',
+    status: 'DEGRADED',
+    metric: 'Priority 52/100',
+    sla: '99.9% Standard',
+    risk: 'Under SLA threshold',
+    details: 'Asynchronous queues buffering driver sync telemetry.',
+    parentId: 'node-svc-gateway',
+  },
+  {
+    id: 'node-cust-health',
+    type: 'CUSTOMER',
+    name: 'HealthPulse Medical',
+    status: 'ISOLATED',
+    metric: 'Unaffected',
+    sla: '99.95% Tier-2',
+    risk: '$0 (US-East)',
+    details: 'Isolated geographically: routes through US-East healthy clusters.',
+    parentId: 'node-region-sea',
+  },
+];
+
+export const SYSTEM_UNKNOWNS: UnknownFact[] = [
+  {
+    id: 'unk-1',
+    category: 'Upstream Transit ISP Health',
+    title: 'External peering fiber link health between Singapore IX and AWS edge unverified',
+    detail: 'IncidentIQ has verified internal container health and Envoy socket pools, but lacks out-of-band Looking Glass telemetry to confirm if external undersea fiber or BGP flap is the underlying trigger.',
+    riskLevel: 'HIGH',
+    verificationAction: 'Execute Runbook RB-NET-04 to ping Equinix Singapore looking glass and trace BGP AS-path hops.',
+  },
+  {
+    id: 'unk-2',
+    category: 'Client Retry Amplification',
+    title: 'Merchant SDK exponential backoff compliance unconfirmed',
+    detail: 'It is currently unknown whether client SDKs (particularly Apex Financial and NovaPay high-volume checkout clients) have exponential backoff and jitter enabled, or are compounding the 504 storm with immediate retries.',
+    riskLevel: 'MEDIUM',
+    verificationAction: 'Inspect TCP SYN packet repetition rates in gateway pcap captures to detect client retry frequency.',
+  },
+  {
+    id: 'unk-3',
+    category: 'Failover DNS Convergence Latency',
+    title: 'Customer DNS TTL and multi-region failover propagation timing unmeasured',
+    detail: 'NovaPay and CloudScale have secondary points of presence in Tokyo/Hong Kong, but their configured DNS TTL is 300s. Real-world traffic shift latency has not yet been verified during an active degradation.',
+    riskLevel: 'LOW',
+    verificationAction: 'Verify tenant NS authoritative TTLs before issuing manual DNS failover recommendation.',
   },
 ];
 

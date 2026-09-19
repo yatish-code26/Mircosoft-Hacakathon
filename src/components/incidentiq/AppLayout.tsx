@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ShieldAlert,
@@ -16,6 +16,7 @@ import {
   Sparkles,
   Server,
   LogOut,
+  Info,
 } from 'lucide-react';
 import { useIncidentIQ } from '@/lib/incidentiq/store';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { WorkflowStepper } from './WorkflowStepper';
+import { WhyIncidentIQModal } from './WhyIncidentIQModal';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -55,6 +58,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   } = useIncidentIQ();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [whyModalOpen, setWhyModalOpen] = useState(false);
+
+  useEffect(() => {
+    document.title = "IncidentIQ — Cloud Incident Intelligence";
+  }, [location.pathname]);
 
   const navItems = [
     {
@@ -113,21 +121,16 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
               </div>
             </Link>
 
-            {/* Context Help Tooltip */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="What is IncidentIQ?"
-                  className="text-slate-400 hover:text-slate-200 transition-colors p-1"
-                >
-                  <HelpCircle className="w-4 h-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" className="max-w-xs text-xs bg-slate-900 border-slate-700 text-slate-200">
-                IncidentIQ correlates operational telemetry with tenant SLA context to identify unified incidents and automate prioritized customer recovery.
-              </TooltipContent>
-            </Tooltip>
+            {/* Why IncidentIQ Executive Modal Button */}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setWhyModalOpen(true)}
+              className="h-7 text-xs text-cyan-300 hover:text-cyan-200 hover:bg-cyan-950/40 border border-cyan-500/30 px-2.5 gap-1 font-medium hidden sm:flex"
+            >
+              <Info className="w-3.5 h-3.5" />
+              Why IncidentIQ?
+            </Button>
           </div>
 
           {/* Center Simulation Controller Toolbar */}
@@ -429,6 +432,9 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         )}
       </header>
 
+      {/* Progressive 7-Stage Incident Pipeline Stepper */}
+      <WorkflowStepper />
+
       {/* Main Page Area */}
       <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-5">
         {children}
@@ -438,6 +444,9 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
       <footer className="w-full border-t border-slate-900 bg-slate-950 py-3 text-center text-xs text-slate-400 font-mono">
         IncidentIQ &bull; Microsoft Hackathon 2026 &bull; Architecture: Deterministic Pipeline + Relational Context + Qwen 3.8 Max Preview
       </footer>
+
+      {/* Why IncidentIQ Executive Modal */}
+      <WhyIncidentIQModal open={whyModalOpen} onOpenChange={setWhyModalOpen} />
     </div>
   );
 };

@@ -9,6 +9,11 @@ import {
   TimelineEvent,
   AuditEvent,
   SimulationStatus,
+  WorkflowStep,
+  CorrelationFactor,
+  CorrelationChainStep,
+  BlastRadiusNode,
+  UnknownFact,
 } from './types';
 import {
   INITIAL_SIGNALS,
@@ -21,6 +26,10 @@ import {
   INITIAL_RECOVERY_RECOMMENDATIONS,
   INITIAL_ESCALATION_PACKAGE,
   INITIAL_AUDIT_LOGS,
+  CORRELATION_FACTORS,
+  CORRELATION_CHAIN_STEPS,
+  BLAST_RADIUS_NODES,
+  SYSTEM_UNKNOWNS,
 } from './seed-data';
 import { qwenProvider } from './qwen-provider';
 
@@ -51,6 +60,16 @@ export interface IncidentIQContextType {
   timelineEvents: TimelineEvent[];
   auditLogs: AuditEvent[];
 
+  // Deep Architecture Datasets
+  correlationFactors: CorrelationFactor[];
+  correlationChain: CorrelationChainStep[];
+  blastRadiusNodes: BlastRadiusNode[];
+  systemUnknowns: UnknownFact[];
+
+  // Workflow & Pipeline
+  workflowStep: WorkflowStep;
+  setWorkflowStep: (step: WorkflowStep) => void;
+
   // Simulation controls
   simulationStatus: SimulationStatus;
   simulationStep: number;
@@ -58,6 +77,7 @@ export interface IncidentIQContextType {
   pauseSimulation: () => void;
   resumeSimulation: () => void;
   resetDemo: () => void;
+  activateDemoIncident: () => void;
 
   // Human in the Loop actions
   approveRecommendation: (id: string) => void;
@@ -112,6 +132,15 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     runtimeConfigured: qwenProvider.isConfigured(),
   });
 
+  // Deep architecture datasets (persisted reference models)
+  const [correlationFactors] = useState<CorrelationFactor[]>(CORRELATION_FACTORS);
+  const [correlationChain] = useState<CorrelationChainStep[]>(CORRELATION_CHAIN_STEPS);
+  const [blastRadiusNodes] = useState<BlastRadiusNode[]>(BLAST_RADIUS_NODES);
+  const [systemUnknowns] = useState<UnknownFact[]>(SYSTEM_UNKNOWNS);
+
+  // Workflow & Pipeline state
+  const [workflowStep, setWorkflowStep] = useState<WorkflowStep>('DETECT');
+
   // Simulation state
   const [simulationStatus, setSimulationStatus] = useState<SimulationStatus>('IDLE');
   const [simulationStep, setSimulationStep] = useState<number>(0);
@@ -134,16 +163,33 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     [session.name]
   );
 
-  // Start / Progress Simulation
+  // Start / Progress Simulation (Phase 1: Signal Anomaly)
   const startSimulation = useCallback(() => {
     if (simulationStatus === 'RUNNING') return;
     setSimulationStatus('RUNNING');
     setSimulationStep(1);
+    setWorkflowStep('DETECT');
+
+    // Ingest latency anomaly immediately for Phase 1
+    setSignals((prev) =>
+      prev.map((s) => {
+        if (s.id === 'sig-latency') {
+          return {
+            ...SIMULATION_SIGNALS_DEGRADED[0],
+            currentValue: 185,
+            status: 'ELEVATED',
+            observedEvidenceText: 'P99 edge ingress latency in ap-southeast-1 rose from 40ms baseline to 185ms (340% elevation).',
+          };
+        }
+        return s;
+      })
+    );
+    setTimelineEvents((prev) => [SIMULATION_TIMELINE_EVENTS[0], ...prev]);
 
     recordAudit(
-      'SIMULATION_STARTED',
-      'DEMO',
-      'Simulate Incident triggered. Beginning multi-signal ingestion sequence in ap-southeast-1.'
+      'PHASE_1_SIGNAL_ANOMALY',
+      'SIGNAL',
+      'Demo Phase 1: P99 Edge Latency anomaly detected (185ms). Workflow entered DETECT stage.'
     );
   }, [simulationStatus, recordAudit]);
 
@@ -157,7 +203,31 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     recordAudit('SIMULATION_RESUMED', 'DEMO', `Simulation resumed at step ${simulationStep}.`);
   }, [simulationStep, recordAudit]);
 
-  // Reset Demo to pristine baseline
+  // Activate standard hackathon incident directly (ensures no blank investigation screen)
+  const activateDemoIncident = useCallback(() => {
+    setSignals(SIMULATION_SIGNALS_DEGRADED);
+    setActiveIncident(SIMULATED_ACTIVE_INCIDENT);
+    setCustomerImpacts(DEGRADED_CUSTOMERS);
+    setSimulationStatus('COMPLETED');
+    setSimulationStep(5);
+    setWorkflowStep('INVESTIGATE');
+    setTimelineEvents((prev) => [
+      SIMULATION_TIMELINE_EVENTS[4],
+      SIMULATION_TIMELINE_EVENTS[3],
+      SIMULATION_TIMELINE_EVENTS[2],
+      SIMULATION_TIMELINE_EVENTS[1],
+      SIMULATION_TIMELINE_EVENTS[0],
+      ...prev,
+    ]);
+
+    recordAudit(
+      'DEMO_INCIDENT_ACTIVATED',
+      'INCIDENT',
+      'Incident INC-SEA-8841 activated into investigation workspace with full telemetry evidence snapshot.'
+    );
+  }, [recordAudit]);
+
+  // Reset Demo to pristine baseline (Phase 0: System Nominal)
   const resetDemo = useCallback(() => {
     setSignals(INITIAL_SIGNALS);
     setActiveIncident(null);
@@ -167,6 +237,7 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setEscalationPackage(INITIAL_ESCALATION_PACKAGE);
     setSimulationStatus('IDLE');
     setSimulationStep(0);
+    setWorkflowStep('DETECT');
     setInvestigation({
       incidentId: '',
       state: 'READY',
@@ -183,16 +254,17 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     recordAudit(
       'DEMO_RESET',
       'DEMO',
-      'Workspace restored to clean baseline. Telemetry normal; active incident and degraded states cleared.'
+      'Phase 0: Workspace restored to clean baseline. All systems nominal.'
     );
   }, [recordAudit]);
 
   // Run Qwen investigation
   const runQwenInvestigation = useCallback(async () => {
-    if (!activeIncident) return;
+    const targetIncident = activeIncident || SIMULATED_ACTIVE_INCIDENT;
 
     setInvestigation((prev) => ({
       ...prev,
+      incidentId: targetIncident.id,
       state: 'RUNNING',
       startedAt: new Date().toISOString(),
     }));
@@ -200,10 +272,10 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     recordAudit(
       'INVESTIGATION_DISPATCHED',
       'INVESTIGATION',
-      `Evidence snapshot dispatched to Qwen 3.8 Max Preview runtime provider for incident ${activeIncident.id}.`
+      `Evidence snapshot dispatched to Qwen 3.8 Max Preview runtime provider for incident ${targetIncident.id}.`
     );
 
-    const result = await qwenProvider.runInvestigation(activeIncident, signals);
+    const result = await qwenProvider.runInvestigation(targetIncident, signals);
     setInvestigation(result);
 
     recordAudit(
@@ -213,7 +285,7 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     );
   }, [activeIncident, signals, recordAudit]);
 
-  // Simulation timer progression effect
+  // Progressive 5-phase simulation timer effect
   useEffect(() => {
     if (simulationStatus !== 'RUNNING') return;
 
@@ -222,7 +294,8 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         const nextStep = currentStep + 1;
 
         if (nextStep === 2) {
-          // Phase 2: Ingest latency and 504 anomalies
+          // Phase 2: Multi-Signal Convergence (504 errors surge)
+          setWorkflowStep('CORRELATE');
           setSignals((prev) =>
             prev.map((s) => {
               if (s.id === 'sig-latency') return SIMULATION_SIGNALS_DEGRADED[0];
@@ -230,40 +303,62 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
               return s;
             })
           );
-          setTimelineEvents((prev) => [SIMULATION_TIMELINE_EVENTS[0], ...prev]);
-          recordAudit('SIGNAL_ELEVATED', 'SIGNAL', 'P99 Edge Latency and 504 error rate exceeded alert thresholds in ap-southeast-1.');
+          setTimelineEvents((prev) => [SIMULATION_TIMELINE_EVENTS[1], ...prev]);
+          recordAudit(
+            'PHASE_2_MULTI_SIGNAL',
+            'SIGNAL',
+            'Demo Phase 2: HTTP 504 Gateway Timeouts surged to 8.42%. System entered CORRELATE stage.'
+          );
         } else if (nextStep === 3) {
-          // Phase 3: Auth failures and customer tickets emerge
+          // Phase 3: Dependency Degradation (Auth failures escalate)
+          setWorkflowStep('CORRELATE');
           setSignals((prev) =>
             prev.map((s) => {
               if (s.id === 'sig-auth') return SIMULATION_SIGNALS_DEGRADED[2];
+              return s;
+            })
+          );
+          setTimelineEvents((prev) => [SIMULATION_TIMELINE_EVENTS[2], ...prev]);
+          recordAudit(
+            'PHASE_3_DEPENDENCY_DEGRADATION',
+            'SIGNAL',
+            'Demo Phase 3: Auth token validation failures surged to 184/min from upstream gateway socket timeouts.'
+          );
+        } else if (nextStep === 4) {
+          // Phase 4: Customer Symptoms (Tenant tickets arrive)
+          setWorkflowStep('CORRELATE');
+          setSignals((prev) =>
+            prev.map((s) => {
               if (s.id === 'sig-reports') return SIMULATION_SIGNALS_DEGRADED[4];
               return s;
             })
           );
-          setTimelineEvents((prev) => [SIMULATION_TIMELINE_EVENTS[1], SIMULATION_TIMELINE_EVENTS[2], ...prev]);
-          recordAudit('MULTI_SIGNAL_CONVERGENCE', 'SIGNAL', 'Authentication timeouts and customer support tickets correlated.');
-        } else if (nextStep === 4) {
-          // Phase 4: Cluster degradation, multi-signal correlation, Incident declared
+          setTimelineEvents((prev) => [SIMULATION_TIMELINE_EVENTS[3], ...prev]);
+          recordAudit(
+            'PHASE_4_CUSTOMER_SYMPTOMS',
+            'SIGNAL',
+            'Demo Phase 4: 19 customer incident tickets logged citing checkout stalls in ap-southeast-1.'
+          );
+        } else if (nextStep === 5) {
+          // Phase 5: Multi-Signal Correlation confirmed & Incident Declared
+          setWorkflowStep('INVESTIGATE');
           setSignals(SIMULATION_SIGNALS_DEGRADED);
           setActiveIncident(SIMULATED_ACTIVE_INCIDENT);
           setCustomerImpacts(DEGRADED_CUSTOMERS);
+          setSimulationStatus('COMPLETED');
           setTimelineEvents((prev) => [
-            SIMULATION_TIMELINE_EVENTS[3],
             SIMULATION_TIMELINE_EVENTS[4],
-            SIMULATION_TIMELINE_EVENTS[6],
             ...prev,
           ]);
 
           recordAudit(
-            'INCIDENT_DECLARED',
+            'PHASE_5_INCIDENT_DECLARED',
             'INCIDENT',
-            'Multi-signal correlation confirmed: Declared INC-SEA-8841 (P1 - Critical, Southeast Asia API Degradation).'
+            'Demo Phase 5: Multi-signal correlation verified. Declared INC-SEA-8841 (P1 - Critical). Dispatched to Investigation.'
           );
-        } else if (nextStep === 5) {
-          // Phase 5: Trigger Qwen investigation and complete simulation
-          setSimulationStatus('COMPLETED');
-          runQwenInvestigation();
+
+          // Trigger investigation
+          void runQwenInvestigation();
           return 5;
         }
 
@@ -431,12 +526,19 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       escalationPackage,
       timelineEvents,
       auditLogs,
+      correlationFactors,
+      correlationChain,
+      blastRadiusNodes,
+      systemUnknowns,
+      workflowStep,
+      setWorkflowStep,
       simulationStatus,
       simulationStep,
       startSimulation,
       pauseSimulation,
       resumeSimulation,
       resetDemo,
+      activateDemoIncident,
       approveRecommendation,
       rejectRecommendation,
       approveEscalationPackage,
@@ -457,12 +559,18 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       escalationPackage,
       timelineEvents,
       auditLogs,
+      correlationFactors,
+      correlationChain,
+      blastRadiusNodes,
+      systemUnknowns,
+      workflowStep,
       simulationStatus,
       simulationStep,
       startSimulation,
       pauseSimulation,
       resumeSimulation,
       resetDemo,
+      activateDemoIncident,
       approveRecommendation,
       rejectRecommendation,
       approveEscalationPackage,

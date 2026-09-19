@@ -10,6 +10,7 @@ if (!container) {
   throw new Error("Root container #root was not found.");
 }
 
+document.title = "IncidentIQ — Cloud Incident Intelligence";
 bootstrapGeneratedSiteAnalytics();
 
 createRoot(container).render(<App />);

@@ -34,6 +34,11 @@ export const routers = [
     element: <Investigations />,
   },
   {
+    path: "/investigations/:incidentId",
+    name: "investigation-incident",
+    element: <Investigations />,
+  },
+  {
     path: "/reports",
     name: "reports",
     element: <Reports />,

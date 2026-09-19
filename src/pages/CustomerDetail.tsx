@@ -83,7 +83,7 @@ export const CustomerDetail: React.FC = () => {
                 </div>
                 <h1 className="text-2xl font-bold text-white tracking-tight">{customer.name}</h1>
                 <p className="text-xs text-slate-400">
-                  Primary Routing: <span className="text-slate-200 font-mono">{customer.primaryService}</span> in{' '}
+                  Application: <span className="text-cyan-300 font-semibold">{customer.applicationName || 'Core Cloud Workload'}</span> &bull; Primary Routing: <span className="text-slate-200 font-mono">{customer.primaryService}</span> in{' '}
                   <span className="text-slate-200 font-mono">{customer.affectedRegion}</span>
                 </p>
               </div>
@@ -97,6 +97,29 @@ export const CustomerDetail: React.FC = () => {
                 </div>
                 <span className="text-[10px] text-slate-400 font-mono block mt-1">Data-derived SLA weight</span>
               </div>
+            </div>
+          </div>
+
+          {/* 4-Stage Trace: EVIDENCE -> IMPACT -> PRIORITY -> RESPONSE */}
+          <div className="bg-slate-900 border border-slate-800 p-3 rounded-xl flex items-center justify-between text-xs font-mono">
+            <div className="flex items-center gap-2 text-cyan-400 font-bold">
+              <span className="w-5 h-5 rounded-full bg-cyan-500/20 flex items-center justify-center text-[10px]">1</span>
+              <span>EVIDENCE OBSERVED</span>
+            </div>
+            <span className="text-slate-600">&rarr;</span>
+            <div className="flex items-center gap-2 text-indigo-400 font-bold">
+              <span className="w-5 h-5 rounded-full bg-indigo-500/20 flex items-center justify-center text-[10px]">2</span>
+              <span>TOPOLOGY IMPACT</span>
+            </div>
+            <span className="text-slate-600">&rarr;</span>
+            <div className="flex items-center gap-2 text-rose-400 font-bold">
+              <span className="w-5 h-5 rounded-full bg-rose-500/20 flex items-center justify-center text-[10px]">3</span>
+              <span>PRIORITY SCORING</span>
+            </div>
+            <span className="text-slate-600">&rarr;</span>
+            <div className="flex items-center gap-2 text-emerald-400 font-bold">
+              <span className="w-5 h-5 rounded-full bg-emerald-500/20 flex items-center justify-center text-[10px]">4</span>
+              <span>ADVISORY RESPONSE</span>
             </div>
           </div>
 
@@ -116,6 +139,13 @@ export const CustomerDetail: React.FC = () => {
                 <div className="text-xs text-slate-200 leading-relaxed font-medium">
                   {customer.prioritizationReason}
                 </div>
+
+                {customer.scoreBreakdown && (
+                  <div className="p-2.5 rounded bg-slate-900 border border-slate-800 text-[11px] font-mono text-cyan-300">
+                    <span className="text-slate-400 block text-[10px] uppercase">Mathematical Formula:</span>
+                    {customer.scoreBreakdown.formulaString}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-800 text-xs font-mono">
                   <div className="bg-slate-900/80 p-2.5 rounded border border-slate-800">
