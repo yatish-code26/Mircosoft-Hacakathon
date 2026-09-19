@@ -13,6 +13,7 @@ import {
   CustomerScoreBreakdown,
   CustomerSLATier,
   CustomerImpactLevel,
+  CustomerSupportRequest,
 } from './types';
 
 export function calculateCustomerPriorityScore(params: {
@@ -1014,3 +1015,54 @@ export const INITIAL_AUDIT_LOGS: AuditEvent[] = [
     details: 'Continuous verification completed: 5/5 operational signals within standard deviations.',
   },
 ];
+
+export const INITIAL_SUPPORT_REQUESTS: CustomerSupportRequest[] = [
+  {
+    id: 'req-101',
+    customerId: 'cust-apex',
+    customerName: 'Apex Financial Technologies',
+    applicationName: 'Real-Time Clearing & Settlement Router',
+    problemDescription: 'Payment settlements are timing out when attempting transaction settlement handshakes via Singapore edge gateway.',
+    businessImpact: 'Critical',
+    startedAt: '14:28 UTC',
+    status: 'CORRELATED',
+    correlatedIncidentId: 'INC-SEA-8841',
+    correlatedIncidentTitle: 'Regional API Degradation — Southeast Asia Edge Ingress',
+    affectedRegion: 'ap-southeast-1 (Singapore)',
+    affectedService: 'API Gateway → Auth Service → Payment Router',
+    customerConsequence: 'Mission-critical settlement delays with elevated timeout rate (+340% latency on payment router). Failover path unavailable.',
+    recoveryGuidance: 'Execute Envoy traffic shedding or route non-essential traffic to Hong Kong edge cluster.',
+    submittedAt: '14:29:15 UTC',
+    correlationConfidence: '98% Multi-Signal Match',
+  },
+  {
+    id: 'req-102',
+    customerId: 'cust-apex',
+    customerName: 'Apex Financial Technologies',
+    applicationName: 'OAuth2 Authentication Pool',
+    problemDescription: 'Intermittent token verification latency during high-volume batch runs.',
+    businessImpact: 'High',
+    startedAt: '13:45 UTC',
+    status: 'RESOLVED',
+    submittedAt: '13:46:10 UTC',
+  },
+  {
+    id: 'req-103',
+    customerId: 'cust-novapay',
+    customerName: 'NovaPay Global',
+    applicationName: 'High-Volume Consumer Checkout',
+    problemDescription: 'Card tokenization requests returning 504 gateway timeout intermittently.',
+    businessImpact: 'High',
+    startedAt: '14:30 UTC',
+    status: 'CORRELATED',
+    correlatedIncidentId: 'INC-SEA-8841',
+    correlatedIncidentTitle: 'Regional API Degradation — Southeast Asia Edge Ingress',
+    affectedRegion: 'ap-southeast-1 (Singapore)',
+    affectedService: 'API Gateway',
+    customerConsequence: 'Consumer checkout latency degradation. Secondary failover active.',
+    recoveryGuidance: 'Failover traffic to Tokyo edge cluster active.',
+    submittedAt: '14:31:02 UTC',
+    correlationConfidence: '94% Multi-Signal Match',
+  },
+];
+

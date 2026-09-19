@@ -17,6 +17,7 @@ import {
   Server,
   LogOut,
   Info,
+  Building2,
 } from 'lucide-react';
 import { useIncidentIQ } from '@/lib/incidentiq/store';
 import { Button } from '@/components/ui/button';
@@ -66,7 +67,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
   const navItems = [
     {
-      path: '/',
+      path: '/command',
       label: 'Incident Center',
       icon: Activity,
       badge: activeIncident ? 'Active P1' : undefined,
@@ -120,6 +121,17 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                 </span>
               </div>
             </Link>
+
+            {/* Customer Portal Link */}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => navigate('/portal')}
+              className="h-7 text-xs text-indigo-300 hover:text-indigo-200 hover:bg-indigo-950/40 border border-indigo-500/30 px-2.5 gap-1 font-medium hidden sm:flex"
+            >
+              <Building2 className="w-3.5 h-3.5 text-indigo-400" />
+              Customer Portal
+            </Button>
 
             {/* Why IncidentIQ Executive Modal Button */}
             <Button
@@ -329,11 +341,27 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
               })}
             </nav>
 
-            {/* AI Engine Status Badge */}
-            <div className="flex items-center gap-2 text-xs text-slate-400">
+            {/* Two-Sided Platform Switchers */}
+            <div className="flex items-center gap-3 text-xs text-slate-400">
+              <Link
+                to="/portal"
+                className="text-xs text-slate-300 hover:text-white flex items-center gap-1 font-medium transition-colors"
+              >
+                <Building2 className="w-3.5 h-3.5 text-indigo-400" />
+                <span>Customer View</span>
+              </Link>
+              <span className="text-slate-700">|</span>
+              <Link
+                to="/status"
+                className="text-xs text-slate-300 hover:text-white flex items-center gap-1 font-medium transition-colors"
+              >
+                <Activity className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Public Status</span>
+              </Link>
+              <span className="text-slate-700">|</span>
               <span className="flex items-center gap-1 font-mono text-[11px] text-indigo-300 bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded">
                 <Sparkles className="w-3 h-3 text-indigo-400" />
-                AI Engine: Qwen 3.8 Max Preview
+                AI: Qwen 3.8 Max Preview
               </span>
             </div>
           </div>

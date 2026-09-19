@@ -158,7 +158,7 @@ export const WorkflowStepper: React.FC = () => {
             const isPending = idx > currentIndex;
 
             return (
-              <React.Fragment key={step.key}>
+              <div key={step.key} className="flex items-center gap-1 sm:gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => handleStageClick(step)}
@@ -196,7 +196,7 @@ export const WorkflowStepper: React.FC = () => {
                     &rarr;
                   </span>
                 )}
-              </React.Fragment>
+              </div>
             );
           })}
         </div>

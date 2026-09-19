@@ -1,4 +1,8 @@
-import Index from "./pages/Index";
+import { LandingPage } from "./pages/LandingPage";
+import IncidentCenter from "./pages/IncidentCenter";
+import { CustomerSupportPortal } from "./pages/CustomerSupportPortal";
+import { CustomerDashboard } from "./pages/CustomerDashboard";
+import { CustomerStatusPage } from "./pages/CustomerStatusPage";
 import NotFound from "./pages/NotFound";
 import Auth from "./pages/Auth";
 import Customers from "./pages/Customers";
@@ -10,8 +14,28 @@ import Settings from "./pages/Settings";
 export const routers = [
   {
     path: "/",
+    name: "landing",
+    element: <LandingPage />,
+  },
+  {
+    path: "/command",
     name: "incident-center",
-    element: <Index />,
+    element: <IncidentCenter />,
+  },
+  {
+    path: "/support",
+    name: "customer-support",
+    element: <CustomerSupportPortal />,
+  },
+  {
+    path: "/portal",
+    name: "customer-portal",
+    element: <CustomerDashboard />,
+  },
+  {
+    path: "/status",
+    name: "customer-status",
+    element: <CustomerStatusPage />,
   },
   {
     path: "/auth",

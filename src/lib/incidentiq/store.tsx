@@ -14,6 +14,7 @@ import {
   CorrelationChainStep,
   BlastRadiusNode,
   UnknownFact,
+  CustomerSupportRequest,
 } from './types';
 import {
   INITIAL_SIGNALS,
@@ -30,6 +31,7 @@ import {
   CORRELATION_CHAIN_STEPS,
   BLAST_RADIUS_NODES,
   SYSTEM_UNKNOWNS,
+  INITIAL_SUPPORT_REQUESTS,
 } from './seed-data';
 import { qwenProvider } from './qwen-provider';
 
@@ -66,6 +68,20 @@ export interface IncidentIQContextType {
   blastRadiusNodes: BlastRadiusNode[];
   systemUnknowns: UnknownFact[];
 
+  // Customer Portal & Support Intake
+  supportRequests: CustomerSupportRequest[];
+  activeCustomerId: string;
+  activeCustomer: CustomerImpact;
+  setActiveCustomerId: (id: string) => void;
+  submitSupportRequest: (data: {
+    customerId: string;
+    customerName: string;
+    applicationName: string;
+    problemDescription: string;
+    businessImpact: 'Critical' | 'High' | 'Moderate' | 'Low';
+    startedAt: string;
+  }) => Promise<CustomerSupportRequest>;
+
   // Workflow & Pipeline
   workflowStep: WorkflowStep;
   setWorkflowStep: (step: WorkflowStep) => void;
@@ -87,11 +103,25 @@ export interface IncidentIQContextType {
   runQwenInvestigation: () => Promise<void>;
 }
 
-const STORAGE_KEY = 'incidentiq_demo_state_v2';
+const STORAGE_KEY = 'incidentiq_demo_state_v3';
+
+function loadStoredState() {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const raw = window.sessionStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    }
+  } catch (e) {
+    // ignore
+  }
+  return null;
+}
 
 const IncidentIQContext = createContext<IncidentIQContextType | undefined>(undefined);
 
 export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const stored = useMemo(() => loadStoredState(), []);
+
   // Session state
   const [session, setSession] = useState<UserSession>(() => {
     return {
@@ -105,17 +135,31 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   });
 
   // Data state
-  const [signals, setSignals] = useState<OperationalSignal[]>(INITIAL_SIGNALS);
-  const [activeIncident, setActiveIncident] = useState<Incident | null>(null);
-  const [customerImpacts, setCustomerImpacts] = useState<CustomerImpact[]>(INITIAL_CUSTOMERS);
-  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>(INITIAL_TIMELINE_EVENTS);
+  const [signals, setSignals] = useState<OperationalSignal[]>(() => stored?.signals || INITIAL_SIGNALS);
+  const [activeIncident, setActiveIncident] = useState<Incident | null>(() =>
+    stored && stored.activeIncident !== undefined ? stored.activeIncident : null
+  );
+  const [customerImpacts, setCustomerImpacts] = useState<CustomerImpact[]>(
+    () => stored?.customerImpacts || INITIAL_CUSTOMERS
+  );
+  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>(
+    () => stored?.timelineEvents || INITIAL_TIMELINE_EVENTS
+  );
   const [recoveryRecommendations, setRecoveryRecommendations] = useState<RecoveryRecommendation[]>(
-    INITIAL_RECOVERY_RECOMMENDATIONS
+    () => stored?.recoveryRecommendations || INITIAL_RECOVERY_RECOMMENDATIONS
   );
   const [escalationPackage, setEscalationPackage] = useState<EngineeringEscalationPackage | null>(
-    INITIAL_ESCALATION_PACKAGE
+    () => (stored && stored.escalationPackage !== undefined ? stored.escalationPackage : INITIAL_ESCALATION_PACKAGE)
   );
-  const [auditLogs, setAuditLogs] = useState<AuditEvent[]>(INITIAL_AUDIT_LOGS);
+  const [auditLogs, setAuditLogs] = useState<AuditEvent[]>(() => stored?.auditLogs || INITIAL_AUDIT_LOGS);
+
+  // Customer Portal & Support Intake State
+  const [supportRequests, setSupportRequests] = useState<CustomerSupportRequest[]>(
+    () => stored?.supportRequests || INITIAL_SUPPORT_REQUESTS
+  );
+  const [activeCustomerId, setActiveCustomerId] = useState<string>(
+    () => stored?.activeCustomerId || 'cust-apex'
+  );
 
   // Investigation state
   const [investigation, setInvestigation] = useState<Investigation>({
@@ -139,11 +183,51 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [systemUnknowns] = useState<UnknownFact[]>(SYSTEM_UNKNOWNS);
 
   // Workflow & Pipeline state
-  const [workflowStep, setWorkflowStep] = useState<WorkflowStep>('DETECT');
+  const [workflowStep, setWorkflowStep] = useState<WorkflowStep>(() => stored?.workflowStep || 'DETECT');
 
   // Simulation state
-  const [simulationStatus, setSimulationStatus] = useState<SimulationStatus>('IDLE');
-  const [simulationStep, setSimulationStep] = useState<number>(0);
+  const [simulationStatus, setSimulationStatus] = useState<SimulationStatus>(
+    () => stored?.simulationStatus || 'IDLE'
+  );
+  const [simulationStep, setSimulationStep] = useState<number>(() => stored?.simulationStep || 0);
+
+  // Sync state to sessionStorage for seamless cross-page persistence
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        const snapshot = {
+          signals,
+          activeIncident,
+          customerImpacts,
+          timelineEvents,
+          recoveryRecommendations,
+          escalationPackage,
+          auditLogs,
+          supportRequests,
+          activeCustomerId,
+          workflowStep,
+          simulationStatus,
+          simulationStep,
+        };
+        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      }
+    } catch (e) {
+      // ignore
+    }
+  }, [
+    signals,
+    activeIncident,
+    customerImpacts,
+    timelineEvents,
+    recoveryRecommendations,
+    escalationPackage,
+    auditLogs,
+    supportRequests,
+    activeCustomerId,
+    workflowStep,
+    simulationStatus,
+    simulationStep,
+  ]);
 
   // Append audit event helper
   const recordAudit = useCallback(
@@ -250,6 +334,16 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       disclaimer: 'Qwen 3.8 Max Preview ready for incident investigation.',
       runtimeConfigured: qwenProvider.isConfigured(),
     });
+    setSupportRequests(INITIAL_SUPPORT_REQUESTS);
+    setActiveCustomerId('cust-apex');
+
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.removeItem(STORAGE_KEY);
+      }
+    } catch (e) {
+      // ignore
+    }
 
     recordAudit(
       'DEMO_RESET',
@@ -257,6 +351,89 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       'Phase 0: Workspace restored to clean baseline. All systems nominal.'
     );
   }, [recordAudit]);
+
+  // Derived active customer tenant
+  const activeCustomer = useMemo(() => {
+    return customerImpacts.find((c) => c.customerId === activeCustomerId) || customerImpacts[0];
+  }, [customerImpacts, activeCustomerId]);
+
+  // Customer Support Submission with live triage correlation
+  const submitSupportRequest = useCallback(
+    async (data: {
+      customerId: string;
+      customerName: string;
+      applicationName: string;
+      problemDescription: string;
+      businessImpact: 'Critical' | 'High' | 'Moderate' | 'Low';
+      startedAt: string;
+    }): Promise<CustomerSupportRequest> => {
+      const isCorrelated = true; // In the demo scenario, customer problem connects to active edge degradation
+      const nowTime = new Date().toISOString().substring(11, 19) + ' UTC';
+      const matchedCust = customerImpacts.find((c) => c.customerId === data.customerId);
+
+      const newRequest: CustomerSupportRequest = {
+        id: `req-${Date.now()}`,
+        customerId: data.customerId,
+        customerName: data.customerName,
+        applicationName: data.applicationName,
+        problemDescription: data.problemDescription,
+        businessImpact: data.businessImpact,
+        startedAt: data.startedAt || nowTime,
+        status: isCorrelated ? 'CORRELATED' : 'SUBMITTED',
+        correlatedIncidentId: isCorrelated ? 'INC-SEA-8841' : undefined,
+        correlatedIncidentTitle: isCorrelated
+          ? 'Regional API Degradation — Southeast Asia Edge Ingress'
+          : undefined,
+        affectedRegion: isCorrelated ? 'ap-southeast-1 (Singapore)' : undefined,
+        affectedService: isCorrelated
+          ? matchedCust?.primaryService || 'API Gateway → Auth Service → Payment Router'
+          : undefined,
+        customerConsequence: isCorrelated
+          ? (matchedCust?.activeDegradation || 'Elevated P99 timeout rate (+340% latency). Secondary failover required.')
+          : undefined,
+        recoveryGuidance: isCorrelated
+          ? 'Execute Envoy traffic shedding or reroute non-essential traffic to Hong Kong edge cluster.'
+          : undefined,
+        submittedAt: nowTime,
+        correlationConfidence: isCorrelated ? '98% Multi-Signal Match' : undefined,
+      };
+
+      // Prepend to support requests
+      setSupportRequests((prev) => [newRequest, ...prev]);
+
+      // Update customer ticket count
+      setCustomerImpacts((prev) =>
+        prev.map((c) =>
+          c.customerId === data.customerId
+            ? { ...c, supportTicketCount: (c.supportTicketCount || 0) + 1 }
+            : c
+        )
+      );
+
+      // Record audit
+      recordAudit(
+        'SUPPORT_REQUEST_CORRELATED',
+        'INCIDENT',
+        `Support ticket ${newRequest.id} from ${data.customerName} correlated to INC-SEA-8841 (98% confidence). Impact: ${data.businessImpact}.`
+      );
+
+      // Append to timeline
+      setTimelineEvents((prev) => [
+        {
+          id: `evt-ticket-${Date.now()}`,
+          timestamp: nowTime,
+          title: `Customer Ticket Correlated: ${data.customerName}`,
+          description: `Customer reported: "${data.problemDescription.substring(0, 60)}...". Correlated with ap-southeast-1 edge ingress cluster.`,
+          category: 'CORRELATION',
+          badge: 'CUSTOMER TICKET',
+        },
+        ...prev,
+      ]);
+
+      return newRequest;
+    },
+    [customerImpacts, recordAudit]
+  );
 
   // Run Qwen investigation
   const runQwenInvestigation = useCallback(async () => {
@@ -530,6 +707,11 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       correlationChain,
       blastRadiusNodes,
       systemUnknowns,
+      supportRequests,
+      activeCustomerId,
+      activeCustomer,
+      setActiveCustomerId,
+      submitSupportRequest,
       workflowStep,
       setWorkflowStep,
       simulationStatus,
@@ -563,6 +745,11 @@ export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       correlationChain,
       blastRadiusNodes,
       systemUnknowns,
+      supportRequests,
+      activeCustomerId,
+      activeCustomer,
+      setActiveCustomerId,
+      submitSupportRequest,
       workflowStep,
       simulationStatus,
       simulationStep,

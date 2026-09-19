@@ -214,6 +214,25 @@ export interface AuditEvent {
   stateAfter?: string;
 }
 
+export interface CustomerSupportRequest {
+  id: string;
+  customerId: string;
+  customerName: string;
+  applicationName: string;
+  problemDescription: string;
+  businessImpact: 'Critical' | 'High' | 'Moderate' | 'Low';
+  startedAt: string;
+  status: 'SUBMITTED' | 'ANALYZING' | 'CORRELATED' | 'STANDALONE' | 'RESOLVED';
+  correlatedIncidentId?: string;
+  correlatedIncidentTitle?: string;
+  affectedRegion?: string;
+  affectedService?: string;
+  customerConsequence?: string;
+  recoveryGuidance?: string;
+  submittedAt: string;
+  correlationConfidence?: string;
+}
+
 export type SimulationStatus = 'IDLE' | 'RUNNING' | 'PAUSED' | 'COMPLETED';
 export type SimulationPhase = 0 | 1 | 2 | 3 | 4 | 5;
 export type WorkflowStep = 'DETECT' | 'CORRELATE' | 'INVESTIGATE' | 'ASSESS' | 'RECOVER' | 'ESCALATE' | 'APPROVAL';

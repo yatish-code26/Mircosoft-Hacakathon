@@ -98,7 +98,7 @@ export const Investigations: React.FC = () => {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => navigate('/')}
+                onClick={() => navigate('/command')}
                 className="h-8 text-xs border-slate-800 text-slate-300 hover:bg-slate-900 gap-1.5"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -541,7 +541,7 @@ export const Investigations: React.FC = () => {
                 </h3>
               </div>
               <Button asChild size="sm" className="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-medium">
-                <Link to="/">
+                <Link to="/command">
                   Open Incident Command Center
                 </Link>
               </Button>

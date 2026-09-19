@@ -41,7 +41,7 @@ export const Settings: React.FC = () => {
     resetDemo();
     setResetConfirmOpen(false);
     toast.success('Workspace demo state reset to baseline successfully.');
-    navigate('/');
+    navigate('/command');
   };
 
   return (

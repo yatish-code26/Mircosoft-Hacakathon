@@ -36,13 +36,13 @@ export const Auth: React.FC = () => {
       toast.success(`Welcome back, ${email}!`);
     }
 
-    navigate('/');
+    navigate('/command');
   };
 
   const handleQuickDemoSignIn = () => {
     login('commander@incidentiq.internal');
     toast.success('Signed in as Incident Commander (Demo Session).');
-    navigate('/');
+    navigate('/command');
   };
 
   return (
