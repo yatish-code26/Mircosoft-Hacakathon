@@ -130,7 +130,7 @@ export const Reports: React.FC = () => {
               </div>
 
               <div className="h-56 w-full pt-2">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={resolutionTimeData} layout="vertical" margin={{ top: 5, right: 30, left: 40, bottom: 5 }}>
                     <XAxis type="number" stroke="#64748B" fontSize={11} tickLine={false} />
                     <YAxis type="category" dataKey="name" stroke="#94A3B8" fontSize={11} tickLine={false} width={150} />
@@ -155,7 +155,7 @@ export const Reports: React.FC = () => {
               </div>
 
               <div className="h-56 w-full flex items-center justify-center">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <PieChart>
                     <Pie
                       data={regionalData}

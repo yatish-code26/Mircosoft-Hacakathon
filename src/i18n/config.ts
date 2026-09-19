@@ -25,7 +25,7 @@ const baseUrl = import.meta.env.BASE_URL.endsWith("/")
 // rebuild, so the bundled copy never goes stale.
 const bundledResources = Object.fromEntries(
   Object.entries(
-    import.meta.glob<Record<string, string>>("../../public/locales/*.json", {
+    import.meta.glob<Record<string, string>>("../locales/*.json", {
       eager: true,
       import: "default",
     }),

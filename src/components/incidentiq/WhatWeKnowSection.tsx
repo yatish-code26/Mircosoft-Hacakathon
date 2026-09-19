@@ -118,7 +118,7 @@ export const WhatWeKnowSection: React.FC = () => {
 
               {/* Interactive Sparkline Chart */}
               <div className="h-16 w-full my-2 bg-slate-950/40 rounded border border-slate-800/40 p-1">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height={56} minWidth={0}>
                   <LineChart data={signal.recentHistory} margin={{ top: 4, right: 4, left: 4, bottom: 4 }}>
                     <XAxis dataKey="timestamp" hide />
                     <YAxis hide domain={['dataMin - 5', 'dataMax + 5']} />
