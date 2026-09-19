@@ -1,0 +1,484 @@
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  OperationalSignal,
+  Incident,
+  CustomerImpact,
+  Investigation,
+  RecoveryRecommendation,
+  EngineeringEscalationPackage,
+  TimelineEvent,
+  AuditEvent,
+  SimulationStatus,
+} from './types';
+import {
+  INITIAL_SIGNALS,
+  SIMULATION_SIGNALS_DEGRADED,
+  INITIAL_CUSTOMERS,
+  DEGRADED_CUSTOMERS,
+  SIMULATED_ACTIVE_INCIDENT,
+  INITIAL_TIMELINE_EVENTS,
+  SIMULATION_TIMELINE_EVENTS,
+  INITIAL_RECOVERY_RECOMMENDATIONS,
+  INITIAL_ESCALATION_PACKAGE,
+  INITIAL_AUDIT_LOGS,
+} from './seed-data';
+import { qwenProvider } from './qwen-provider';
+
+export interface UserSession {
+  email: string;
+  name: string;
+  role: string;
+  workspaceId: string;
+  workspaceName: string;
+  isAuthenticated: boolean;
+}
+
+export interface IncidentIQContextType {
+  // Auth & Workspace
+  session: UserSession;
+  login: (email: string) => void;
+  signup: (email: string, name: string) => void;
+  logout: () => void;
+  switchWorkspace: (workspaceId: string) => void;
+
+  // Operational State
+  signals: OperationalSignal[];
+  activeIncident: Incident | null;
+  customerImpacts: CustomerImpact[];
+  investigation: Investigation;
+  recoveryRecommendations: RecoveryRecommendation[];
+  escalationPackage: EngineeringEscalationPackage | null;
+  timelineEvents: TimelineEvent[];
+  auditLogs: AuditEvent[];
+
+  // Simulation controls
+  simulationStatus: SimulationStatus;
+  simulationStep: number;
+  startSimulation: () => void;
+  pauseSimulation: () => void;
+  resumeSimulation: () => void;
+  resetDemo: () => void;
+
+  // Human in the Loop actions
+  approveRecommendation: (id: string) => void;
+  rejectRecommendation: (id: string) => void;
+  approveEscalationPackage: () => void;
+  approveCustomerDraft: (customerId: string) => void;
+  runQwenInvestigation: () => Promise<void>;
+}
+
+const STORAGE_KEY = 'incidentiq_demo_state_v2';
+
+const IncidentIQContext = createContext<IncidentIQContextType | undefined>(undefined);
+
+export const IncidentIQProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Session state
+  const [session, setSession] = useState<UserSession>(() => {
+    return {
+      email: 'commander@incidentiq.internal',
+      name: 'Incident Commander',
+      role: 'Staff Incident Lead',
+      workspaceId: 'ws-asia-prod',
+      workspaceName: 'Microsoft Hackathon Command Workspace (Asia)',
+      isAuthenticated: true,
+    };
+  });
+
+  // Data state
+  const [signals, setSignals] = useState<OperationalSignal[]>(INITIAL_SIGNALS);
+  const [activeIncident, setActiveIncident] = useState<Incident | null>(null);
+  const [customerImpacts, setCustomerImpacts] = useState<CustomerImpact[]>(INITIAL_CUSTOMERS);
+  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>(INITIAL_TIMELINE_EVENTS);
+  const [recoveryRecommendations, setRecoveryRecommendations] = useState<RecoveryRecommendation[]>(
+    INITIAL_RECOVERY_RECOMMENDATIONS
+  );
+  const [escalationPackage, setEscalationPackage] = useState<EngineeringEscalationPackage | null>(
+    INITIAL_ESCALATION_PACKAGE
+  );
+  const [auditLogs, setAuditLogs] = useState<AuditEvent[]>(INITIAL_AUDIT_LOGS);
+
+  // Investigation state
+  const [investigation, setInvestigation] = useState<Investigation>({
+    incidentId: '',
+    state: 'READY',
+    modelName: 'Qwen 3.8 Max Preview',
+    hypotheses: [],
+    supportingEvidenceSummary: [],
+    contradictingEvidenceSummary: [],
+    missingEvidenceSummary: [],
+    unknowns: [],
+    disclaimer:
+      'Qwen 3.8 Max Preview is ready to investigate operational evidence upon incident correlation.',
+    runtimeConfigured: qwenProvider.isConfigured(),
+  });
+
+  // Simulation state
+  const [simulationStatus, setSimulationStatus] = useState<SimulationStatus>('IDLE');
+  const [simulationStep, setSimulationStep] = useState<number>(0);
+
+  // Append audit event helper
+  const recordAudit = useCallback(
+    (action: string, entityType: AuditEvent['entityType'], details: string, stateBefore?: string, stateAfter?: string) => {
+      const newEvent: AuditEvent = {
+        id: `aud-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19) + ' UTC',
+        actor: session.name,
+        action,
+        entityType,
+        details,
+        stateBefore,
+        stateAfter,
+      };
+      setAuditLogs((prev) => [newEvent, ...prev]);
+    },
+    [session.name]
+  );
+
+  // Start / Progress Simulation
+  const startSimulation = useCallback(() => {
+    if (simulationStatus === 'RUNNING') return;
+    setSimulationStatus('RUNNING');
+    setSimulationStep(1);
+
+    recordAudit(
+      'SIMULATION_STARTED',
+      'DEMO',
+      'Simulate Incident triggered. Beginning multi-signal ingestion sequence in ap-southeast-1.'
+    );
+  }, [simulationStatus, recordAudit]);
+
+  const pauseSimulation = useCallback(() => {
+    setSimulationStatus('PAUSED');
+    recordAudit('SIMULATION_PAUSED', 'DEMO', `Simulation paused at step ${simulationStep}.`);
+  }, [simulationStep, recordAudit]);
+
+  const resumeSimulation = useCallback(() => {
+    setSimulationStatus('RUNNING');
+    recordAudit('SIMULATION_RESUMED', 'DEMO', `Simulation resumed at step ${simulationStep}.`);
+  }, [simulationStep, recordAudit]);
+
+  // Reset Demo to pristine baseline
+  const resetDemo = useCallback(() => {
+    setSignals(INITIAL_SIGNALS);
+    setActiveIncident(null);
+    setCustomerImpacts(INITIAL_CUSTOMERS);
+    setTimelineEvents(INITIAL_TIMELINE_EVENTS);
+    setRecoveryRecommendations(INITIAL_RECOVERY_RECOMMENDATIONS);
+    setEscalationPackage(INITIAL_ESCALATION_PACKAGE);
+    setSimulationStatus('IDLE');
+    setSimulationStep(0);
+    setInvestigation({
+      incidentId: '',
+      state: 'READY',
+      modelName: 'Qwen 3.8 Max Preview',
+      hypotheses: [],
+      supportingEvidenceSummary: [],
+      contradictingEvidenceSummary: [],
+      missingEvidenceSummary: [],
+      unknowns: [],
+      disclaimer: 'Qwen 3.8 Max Preview ready for incident investigation.',
+      runtimeConfigured: qwenProvider.isConfigured(),
+    });
+
+    recordAudit(
+      'DEMO_RESET',
+      'DEMO',
+      'Workspace restored to clean baseline. Telemetry normal; active incident and degraded states cleared.'
+    );
+  }, [recordAudit]);
+
+  // Run Qwen investigation
+  const runQwenInvestigation = useCallback(async () => {
+    if (!activeIncident) return;
+
+    setInvestigation((prev) => ({
+      ...prev,
+      state: 'RUNNING',
+      startedAt: new Date().toISOString(),
+    }));
+
+    recordAudit(
+      'INVESTIGATION_DISPATCHED',
+      'INVESTIGATION',
+      `Evidence snapshot dispatched to Qwen 3.8 Max Preview runtime provider for incident ${activeIncident.id}.`
+    );
+
+    const result = await qwenProvider.runInvestigation(activeIncident, signals);
+    setInvestigation(result);
+
+    recordAudit(
+      'INVESTIGATION_COMPLETED',
+      'INVESTIGATION',
+      `Qwen investigation finished with state: ${result.state}. Provider runtimeConfigured=${result.runtimeConfigured}.`
+    );
+  }, [activeIncident, signals, recordAudit]);
+
+  // Simulation timer progression effect
+  useEffect(() => {
+    if (simulationStatus !== 'RUNNING') return;
+
+    const timer = setTimeout(() => {
+      setSimulationStep((currentStep) => {
+        const nextStep = currentStep + 1;
+
+        if (nextStep === 2) {
+          // Phase 2: Ingest latency and 504 anomalies
+          setSignals((prev) =>
+            prev.map((s) => {
+              if (s.id === 'sig-latency') return SIMULATION_SIGNALS_DEGRADED[0];
+              if (s.id === 'sig-errors') return SIMULATION_SIGNALS_DEGRADED[1];
+              return s;
+            })
+          );
+          setTimelineEvents((prev) => [SIMULATION_TIMELINE_EVENTS[0], ...prev]);
+          recordAudit('SIGNAL_ELEVATED', 'SIGNAL', 'P99 Edge Latency and 504 error rate exceeded alert thresholds in ap-southeast-1.');
+        } else if (nextStep === 3) {
+          // Phase 3: Auth failures and customer tickets emerge
+          setSignals((prev) =>
+            prev.map((s) => {
+              if (s.id === 'sig-auth') return SIMULATION_SIGNALS_DEGRADED[2];
+              if (s.id === 'sig-reports') return SIMULATION_SIGNALS_DEGRADED[4];
+              return s;
+            })
+          );
+          setTimelineEvents((prev) => [SIMULATION_TIMELINE_EVENTS[1], SIMULATION_TIMELINE_EVENTS[2], ...prev]);
+          recordAudit('MULTI_SIGNAL_CONVERGENCE', 'SIGNAL', 'Authentication timeouts and customer support tickets correlated.');
+        } else if (nextStep === 4) {
+          // Phase 4: Cluster degradation, multi-signal correlation, Incident declared
+          setSignals(SIMULATION_SIGNALS_DEGRADED);
+          setActiveIncident(SIMULATED_ACTIVE_INCIDENT);
+          setCustomerImpacts(DEGRADED_CUSTOMERS);
+          setTimelineEvents((prev) => [
+            SIMULATION_TIMELINE_EVENTS[3],
+            SIMULATION_TIMELINE_EVENTS[4],
+            SIMULATION_TIMELINE_EVENTS[6],
+            ...prev,
+          ]);
+
+          recordAudit(
+            'INCIDENT_DECLARED',
+            'INCIDENT',
+            'Multi-signal correlation confirmed: Declared INC-SEA-8841 (P1 - Critical, Southeast Asia API Degradation).'
+          );
+        } else if (nextStep === 5) {
+          // Phase 5: Trigger Qwen investigation and complete simulation
+          setSimulationStatus('COMPLETED');
+          runQwenInvestigation();
+          return 5;
+        }
+
+        return nextStep;
+      });
+    }, 1800);
+
+    return () => clearTimeout(timer);
+  }, [simulationStatus, simulationStep, recordAudit, runQwenInvestigation]);
+
+  // Human actions
+  const approveRecommendation = useCallback(
+    (id: string) => {
+      setRecoveryRecommendations((prev) =>
+        prev.map((rec) => {
+          if (rec.id === id) {
+            recordAudit(
+              'RECOMMENDATION_APPROVED',
+              'RECOMMENDATION',
+              `Human operator approved recommendation: "${rec.title}".`,
+              rec.status,
+              'APPROVED'
+            );
+            return {
+              ...rec,
+              status: 'APPROVED',
+              approvedBy: session.name,
+              approvedAt: new Date().toISOString().substring(11, 19) + ' UTC',
+            };
+          }
+          return rec;
+        })
+      );
+    },
+    [session.name, recordAudit]
+  );
+
+  const rejectRecommendation = useCallback(
+    (id: string) => {
+      setRecoveryRecommendations((prev) =>
+        prev.map((rec) => {
+          if (rec.id === id) {
+            recordAudit(
+              'RECOMMENDATION_REJECTED',
+              'RECOMMENDATION',
+              `Human operator rejected recommendation: "${rec.title}".`,
+              rec.status,
+              'REJECTED'
+            );
+            return {
+              ...rec,
+              status: 'REJECTED',
+              approvedBy: session.name,
+              approvedAt: new Date().toISOString().substring(11, 19) + ' UTC',
+            };
+          }
+          return rec;
+        })
+      );
+    },
+    [session.name, recordAudit]
+  );
+
+  const approveEscalationPackage = useCallback(() => {
+    if (!escalationPackage) return;
+    setEscalationPackage((prev) =>
+      prev
+        ? {
+            ...prev,
+            status: 'APPROVED',
+            reviewedBy: session.name,
+            reviewedAt: new Date().toISOString().substring(11, 19) + ' UTC',
+          }
+        : null
+    );
+    recordAudit(
+      'ESCALATION_PACKAGE_APPROVED',
+      'ESCALATION',
+      `Engineering Escalation Package ${escalationPackage.id} approved for transmission to ${escalationPackage.targetTeam}.`
+    );
+  }, [escalationPackage, session.name, recordAudit]);
+
+  const approveCustomerDraft = useCallback(
+    (customerId: string) => {
+      setCustomerImpacts((prev) =>
+        prev.map((cust) => {
+          if (cust.customerId === customerId) {
+            recordAudit(
+              'CUSTOMER_RESPONSE_APPROVED',
+              'RECOMMENDATION',
+              `Tailored incident advisory approved for customer: ${cust.name}.`
+            );
+            return {
+              ...cust,
+              responseApproved: true,
+            };
+          }
+          return cust;
+        })
+      );
+    },
+    [recordAudit]
+  );
+
+  const login = useCallback(
+    (email: string) => {
+      setSession((prev) => ({
+        ...prev,
+        email,
+        isAuthenticated: true,
+      }));
+      recordAudit('USER_LOGIN', 'AUTH', `User ${email} authenticated successfully.`);
+    },
+    [recordAudit]
+  );
+
+  const signup = useCallback(
+    (email: string, name: string) => {
+      setSession((prev) => ({
+        ...prev,
+        email,
+        name,
+        isAuthenticated: true,
+      }));
+      recordAudit('USER_SIGNUP', 'AUTH', `New account created for ${name} (${email}).`);
+    },
+    [recordAudit]
+  );
+
+  const logout = useCallback(() => {
+    setSession((prev) => ({
+      ...prev,
+      isAuthenticated: false,
+    }));
+    recordAudit('USER_LOGOUT', 'AUTH', 'Session ended.');
+  }, [recordAudit]);
+
+  const switchWorkspace = useCallback(
+    (workspaceId: string) => {
+      setSession((prev) => ({
+        ...prev,
+        workspaceId,
+        workspaceName:
+          workspaceId === 'ws-asia-prod'
+            ? 'Microsoft Hackathon Command Workspace (Asia)'
+            : 'Staging Diagnostic Workspace (US-West)',
+      }));
+      recordAudit('WORKSPACE_SWITCHED', 'DEMO', `Switched active workspace to ${workspaceId}.`);
+    },
+    [recordAudit]
+  );
+
+  const value = useMemo(
+    () => ({
+      session,
+      login,
+      signup,
+      logout,
+      switchWorkspace,
+      signals,
+      activeIncident,
+      customerImpacts,
+      investigation,
+      recoveryRecommendations,
+      escalationPackage,
+      timelineEvents,
+      auditLogs,
+      simulationStatus,
+      simulationStep,
+      startSimulation,
+      pauseSimulation,
+      resumeSimulation,
+      resetDemo,
+      approveRecommendation,
+      rejectRecommendation,
+      approveEscalationPackage,
+      approveCustomerDraft,
+      runQwenInvestigation,
+    }),
+    [
+      session,
+      login,
+      signup,
+      logout,
+      switchWorkspace,
+      signals,
+      activeIncident,
+      customerImpacts,
+      investigation,
+      recoveryRecommendations,
+      escalationPackage,
+      timelineEvents,
+      auditLogs,
+      simulationStatus,
+      simulationStep,
+      startSimulation,
+      pauseSimulation,
+      resumeSimulation,
+      resetDemo,
+      approveRecommendation,
+      rejectRecommendation,
+      approveEscalationPackage,
+      approveCustomerDraft,
+      runQwenInvestigation,
+    ]
+  );
+
+  return <IncidentIQContext.Provider value={value}>{children}</IncidentIQContext.Provider>;
+};
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const useIncidentIQ = () => {
+  const context = useContext(IncidentIQContext);
+  if (!context) {
+    throw new Error('useIncidentIQ must be used within an IncidentIQProvider');
+  }
+  return context;
+};
